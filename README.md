@@ -1,9 +1,9 @@
 # NetraX
 
 ![License](https://img.shields.io/badge/license-GPLv3-blue.svg)
-![Build](https://img.shields.io/badge/build-Wails-00ADD8.svg)
+![Build](https://img.shields.io/badge/build-Go-00ADD8.svg)
 ![Language](https://img.shields.io/badge/language-Go-00ADD8.svg)
-![Frontend](https://img.shields.io/badge/frontend-React-61DAFB.svg)
+![Frontend](https://img.shields.io/badge/frontend-Fyne-00ADD8.svg)
 ![Architecture](https://img.shields.io/badge/architecture-AI_Powered-8A2BE2.svg)
 ![Status](https://img.shields.io/badge/status-active-success.svg)
 
@@ -11,7 +11,7 @@
 ## About
 
 **NetraX** is a professional-grade HTTP traffic interception and security analysis toolkit.  
-Built with **Wails** and powered by a highly concurrent **Go** backend, it delivers a deeply interactive native desktop experience for developers and security researchers. 
+Built with **Fyne** and powered by a highly concurrent **Go** backend, it delivers a deeply interactive native desktop experience for developers and security researchers. 
 
 NetraX distinguishes itself by deeply integrating Model Context Protocol (MCP) and an embedded **Cybersecurity AI Agent**, enabling unparalleled traffic analysis, payload debugging, and automated threat hunting.
 
@@ -34,14 +34,23 @@ Your dedicated cybersecurity copilot integrated directly into the proxy layout:
 
 ### Deep System Integration
 - **Model Context Protocol (MCP)**: Native backend tooling allowing the LLM to run system-level shell commands, query proxy states, read raw bytes, or write reports directly.
-- **Lightweight Architecture**: A low-overhead React + Tailwind frontend glued instantly to Go routines with zero heavy Electron bloat.
+- **Lightweight Architecture**: A low-overhead native Fyne (Go) frontend glued instantly to Go routines with zero heavy Electron/WebView bloat.
 
 
 ## Architecture
 
 - **Backend:** Go (High Performance, Extensible Interfaces)
-- **Frontend:** Wails / React.js / Tailwind CSS
+- **Frontend:** Fyne (Native Go Desktop UI)
 - **Database:** SQLite (Ephemeral & Persistent tracking)
+
+### Project Structure
+
+- `main.go` — application bootstrap; wires the service layer to the UI
+- `internal/app` — application service layer, AI bindings, event bus
+- `internal/ui` — Fyne UI package: pages, shared widgets, theme, dialogs
+- `internal/adapters` — proxy and SQLite adapters
+- `internal/core` — domain models and port interfaces
+- `internal/mcp` — Model Context Protocol server
 
 
 ## Screenshots
@@ -76,28 +85,29 @@ No additional setup is required.
 ### Prerequisites
 
 - [Go](https://golang.org/doc/install) (1.25+)  
-- [Node.js](https://nodejs.org/en/download/) (18+)  
-- [Wails CLI](https://wails.io/docs/gettingstarted/installation)  
+- A C compiler and the native graphics toolchain required by Fyne  
+  - macOS: Xcode Command Line Tools  
+  - Linux: `gcc`, `libgl1-mesa-dev`, `xorg-dev`  
+  - Windows: TDM-GCC or MSYS2  
 
 ### Development
-Launch the interactive live-reloading development environment. This spins up a Vite dev server for the frontend and attaches it to the Go backend window:
+Run the native Fyne application directly:
 ```bash
-wails dev
+go run .
 ```
 *Note: NetraX acts as a MITM proxy. When you run it for the first time, you may need to export and trust its generated CA Certificate in your browser/OS to intercept HTTPS traffic successfully.*
 
 ### Production Build
-Compile a highly optimized, statically linked, standalone native OS binary. 
+Compile a highly optimized, statically linked, standalone native OS binary.
 ```bash
-wails build
+go build -o netrax .
 ```
-You can also build for specific platforms (cross-compilation requires Docker or respective toolchains):
+Cross-compilation requires the target platform's CGO toolchain:
 ```bash
-wails build -platform windows/amd64
-wails build -platform linux/amd64
-wails build -platform darwin/universal
+GOOS=windows GOARCH=amd64 CGO_ENABLED=1 go build -o netrax.exe .
+GOOS=linux GOARCH=amd64 CGO_ENABLED=1 go build -o netrax .
 ```
-The final binary will be generated inside the `build/bin/` directory.
+The final binary will be generated in the current directory (or `build/bin/` if you move it there).
 
 ## License
 

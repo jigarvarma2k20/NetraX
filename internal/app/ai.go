@@ -5,7 +5,7 @@
 //
 // SPDX-License-Identifier: GPL-3.0
 
-package main
+package app
 
 import (
 	"bytes"
@@ -18,7 +18,6 @@ import (
 	"time"
 
 	"github.com/mark3labs/mcp-go/mcp"
-	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 type AIModelConfig struct {
@@ -172,7 +171,7 @@ func (a *App) processToolCalls(config AIModelConfig, msg agentMessage) []agentMe
 		var resultStr string
 
 		if tc.Function.Name == "start_autopilot" {
-			runtime.EventsEmit(a.ctx, "agent_log", "Tool Call: start_autopilot")
+			a.emit("agent_log", "Tool Call: start_autopilot")
 			var args struct {
 				Instruction string `json:"instruction"`
 				URLRegex    string `json:"url_regex"`
@@ -181,13 +180,13 @@ func (a *App) processToolCalls(config AIModelConfig, msg agentMessage) []agentMe
 			a.StartAutonomousAgent(config, args.Instruction, args.URLRegex)
 			resultStr = "Started AutoPilot loop successfully."
 		} else if tc.Function.Name == "stop_autopilot" {
-			runtime.EventsEmit(a.ctx, "agent_log", "Tool Call: stop_autopilot")
+			a.emit("agent_log", "Tool Call: stop_autopilot")
 			a.StopAutonomousAgent()
 			resultStr = "Stopped AutoPilot loop successfully."
 		} else {
 			mcpTool := a.MCPServer.GetServer().GetTool(tc.Function.Name)
 			if mcpTool != nil && mcpTool.Handler != nil {
-				runtime.EventsEmit(a.ctx, "agent_log", fmt.Sprintf("Tool Call: %s", tc.Function.Name))
+				a.emit("agent_log", fmt.Sprintf("Tool Call: %s", tc.Function.Name))
 				var args map[string]interface{}
 				if tc.Function.Arguments != "" {
 					json.Unmarshal([]byte(tc.Function.Arguments), &args)
@@ -372,9 +371,9 @@ func (a *App) StartAutonomousAgent(config AIModelConfig, instruction string, url
 	a.Proxy.SetInterceptRegex(urlRegex)
 	a.SetIntercept(true)
 	if urlRegex != "" {
-		runtime.EventsEmit(a.ctx, "agent_log", fmt.Sprintf("AutoPilot initialized. Traffic interception enabled with regex filter: %s", urlRegex))
+		a.emit("agent_log", fmt.Sprintf("AutoPilot initialized. Traffic interception enabled with regex filter: %s", urlRegex))
 	} else {
-		runtime.EventsEmit(a.ctx, "agent_log", "AutoPilot initialized and traffic interception enabled.")
+		a.emit("agent_log", "AutoPilot initialized and traffic interception enabled.")
 	}
 
 	go a.runAutoPilot(ctx, config, instruction)
@@ -384,7 +383,7 @@ func (a *App) StopAutonomousAgent() {
 	if a.autonomousCancel != nil {
 		a.autonomousCancel()
 		a.autonomousCancel = nil
-		runtime.EventsEmit(a.ctx, "agent_log", "AutoPilot mode terminated gracefully.")
+		a.emit("agent_log", "AutoPilot mode terminated gracefully.")
 	}
 }
 
@@ -446,7 +445,7 @@ func (a *App) runAutoPilot(ctx context.Context, config AIModelConfig, instructio
 			for turn := 0; turn < 5; turn++ {
 				completionResp, apiErr := a.invokeLLM(ctx, config, msgs, tools)
 				if apiErr != nil || completionResp.Error != nil {
-					runtime.EventsEmit(a.ctx, "agent_log", "AutoPilot API Error: could not complete completion.")
+					a.emit("agent_log", "AutoPilot API Error: could not complete completion.")
 					break
 				}
 				if len(completionResp.Choices) == 0 {
@@ -458,7 +457,7 @@ func (a *App) runAutoPilot(ctx context.Context, config AIModelConfig, instructio
 
 				if len(msg.ToolCalls) == 0 {
 					// It finished acting. Maybe report to UI?
-					runtime.EventsEmit(a.ctx, "agent_log", "AutoPilot completed a cycle of traffic evaluation.")
+					a.emit("agent_log", "AutoPilot completed a cycle of traffic evaluation.")
 					break
 				}
 

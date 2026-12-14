@@ -30,7 +30,6 @@ import (
 	"github.com/jigarvarma2k20/netrax/internal/utils/parser"
 
 	"github.com/elazarl/goproxy"
-	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 var html = `<!DOCTYPE html>
@@ -76,6 +75,7 @@ var html = `<!DOCTYPE html>
 type ProxyHandler struct {
 	Bindings                    []ports.ProxyBinding
 	Ctx                         context.Context // Context for the proxy operations
+	Emit                        func(event string, data any)
 	DB                          *sqlite.DB
 	InterceptEnabled            atomic.Bool
 	InterceptRegex              string
@@ -122,11 +122,8 @@ func (p *ProxyHandler) New(port int) *ProxyHandler {
 }
 
 func (p *ProxyHandler) SendToFrontend(event string, data any) {
-	if p.Ctx != nil {
-		// Use the runtime package to send data to the frontend
-		runtime.EventsEmit(p.Ctx, event, data)
-	} else {
-		log.Println("Context is not set, cannot send to frontend")
+	if p.Emit != nil {
+		p.Emit(event, data)
 	}
 }
 

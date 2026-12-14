@@ -652,9 +652,9 @@ func (db *DB) GetAppStats() (*domain.AppStats, error) {
 		FROM requests req
 		LEFT JOIN responses res ON req.id = res.request_id
 	`
-	
+
 	err := db.conn.QueryRow(queryStats).Scan(
-&stats.TotalRequests,
+		&stats.TotalRequests,
 		&stats.ResponsesCaptured,
 		&stats.ErrorResponses,
 		&stats.UniqueHosts,

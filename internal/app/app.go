@@ -5,7 +5,7 @@
 //
 // SPDX-License-Identifier: GPL-3.0
 
-package main
+package app
 
 import (
 	"context"
@@ -25,8 +25,6 @@ import (
 	"github.com/jigarvarma2k20/netrax/internal/core/domain"
 	"github.com/jigarvarma2k20/netrax/internal/core/ports"
 	"github.com/jigarvarma2k20/netrax/internal/mcp"
-
-	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 // App struct
@@ -38,6 +36,16 @@ type App struct {
 	MCPServer         *mcp.MCPServer
 	autonomousCancel  context.CancelFunc
 	chatCancel        context.CancelFunc
+	Emit              func(event string, data any)
+	Quit              func()
+	SaveFileDialog    func(title, defaultName, ext string) (string, error)
+	OpenFileDialog    func(title, ext string) (string, error)
+}
+
+func (a *App) emit(event string, data any) {
+	if a.Emit != nil {
+		a.Emit(event, data)
+	}
 }
 
 // NewApp creates a new App application struct
@@ -56,6 +64,8 @@ func NewApp() *App {
 		DB:                db,
 		activeProjectPath: projectPath,
 	}
+	appInstance.Emit = Events.Emit
+	appInstance.Proxy.Emit = Events.Emit
 
 	appInstance.MCPServer = mcp.NewMCPServer(
 		func(limit, offset int) ([]domain.HTTPTransactionDTO, error) {
@@ -112,14 +122,12 @@ func NewApp() *App {
 	return appInstance
 }
 
-// startup is called when the app starts.
-// The context is saved so we can call the runtime methods
-func (a *App) startup(ctx context.Context) {
+// Startup is called when the app starts and launches the proxy.
+func (a *App) Startup(ctx context.Context) {
 	a.ctx = ctx
 
 	// Start the proxy in a separate goroutine
 	go func() {
-		a.Proxy.SetContext(ctx) // so we can execute runtime methods from the proxy
 		a.Proxy.Start()
 	}()
 
@@ -133,7 +141,9 @@ func (a *App) GetRequestByID(id int64, withoutBody bool) (*domain.HTTPTransactio
 }
 
 func (a *App) QuitApp() {
-	runtime.Quit(a.ctx)
+	if a.Quit != nil {
+		a.Quit()
+	}
 }
 
 func (a *App) CancelAgentChat() {
@@ -249,14 +259,11 @@ func (a *App) ForwardAll() {
 
 // ExportProject saves the current database to a file selected by the user
 func (a *App) ExportProject() error {
-	filepath, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{
-		DefaultFilename: "traffic.nxp",
-		Title:           "Export Project",
-		Filters: []runtime.FileFilter{
-			{DisplayName: "NetraX Project", Pattern: "*.nxp"},
-		},
-	})
-	if err != nil || filepath == "" {
+	if a.SaveFileDialog == nil {
+		return fmt.Errorf("file dialog unavailable")
+	}
+	destPath, err := a.SaveFileDialog("Export Project", "traffic.nxp", ".nxp")
+	if err != nil || destPath == "" {
 		return err
 	}
 
@@ -267,7 +274,7 @@ func (a *App) ExportProject() error {
 	}
 	defer sourceFile.Close()
 
-	destFile, err := os.Create(filepath)
+	destFile, err := os.Create(destPath)
 	if err != nil {
 		return err
 	}
@@ -279,13 +286,11 @@ func (a *App) ExportProject() error {
 
 // ImportProject loads a database file selected by the user
 func (a *App) ImportProject() error {
-	filepath, err := runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
-		Title: "Open Project",
-		Filters: []runtime.FileFilter{
-			{DisplayName: "NetraX Project", Pattern: "*.nxp"},
-		},
-	})
-	if err != nil || filepath == "" {
+	if a.OpenFileDialog == nil {
+		return fmt.Errorf("file dialog unavailable")
+	}
+	srcPath, err := a.OpenFileDialog("Open Project", ".nxp")
+	if err != nil || srcPath == "" {
 		return err
 	}
 
@@ -293,7 +298,7 @@ func (a *App) ImportProject() error {
 	a.DB.Close()
 
 	// Copy selected file to working DB
-	sourceFile, err := os.Open(filepath)
+	sourceFile, err := os.Open(srcPath)
 	if err != nil {
 		return err
 	}
@@ -399,24 +404,20 @@ func (a *App) ExportCACertificate() error {
 		return fmt.Errorf("could not read certificate: %w", err)
 	}
 
-	filepath, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{
-		DefaultFilename: "netraxCA.crt",
-		Title:           "Export NetraX CA Certificate",
-		Filters: []runtime.FileFilter{
-			{DisplayName: "Certificate Files (*.crt)", Pattern: "*.crt"},
-			{DisplayName: "All Files (*.*)", Pattern: "*.*"},
-		},
-	})
+	if a.SaveFileDialog == nil {
+		return fmt.Errorf("file dialog unavailable")
+	}
+	destPath, err := a.SaveFileDialog("Export NetraX CA Certificate", "netraxCA.crt", ".crt")
 
 	if err != nil {
 		return err
 	}
 
-	if filepath == "" {
+	if destPath == "" {
 		return nil // User cancelled
 	}
 
-	return os.WriteFile(filepath, content, 0644)
+	return os.WriteFile(destPath, content, 0644)
 }
 
 // ResetProject clears the database
